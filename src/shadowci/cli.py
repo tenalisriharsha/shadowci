@@ -332,7 +332,13 @@ def _resolve_ghost_target(args: argparse.Namespace, root: Path) -> Path | None:
     if not args.patch_file:
         print("error: patch_file is required unless --latest is given", file=sys.stderr)
         return None
-    return Path(args.patch_file).resolve()
+
+    patch_file = Path(args.patch_file).resolve()
+    if not patch_file.exists():
+        by_digest = pipeline.ghost_patch_dir(root) / f"{args.patch_file}.patch"
+        if by_digest.exists():
+            return by_digest
+    return patch_file
 
 
 def _cmd_apply_ghost(args: argparse.Namespace) -> int:

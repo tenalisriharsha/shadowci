@@ -206,3 +206,99 @@ def test_apply_ghost_latest_reports_clearly_when_none_is_ready(
     assert stale_patch.exists()
     assert (git_repo / "app.py").read_text() == APP_PY
     assert not (git_repo / SIGNALS_PATH).exists()
+
+
+def test_apply_ghost_accepts_the_bare_digest_shadowci_ghosts_prints(
+    git_repo: Path, capsys, monkeypatch
+):
+    """Issue #78: `shadowci ghosts` prints only the bare ten-character
+    digest for each saved patch, but passing that exact string to
+    apply-ghost failed with "no such patch file" because the resolver
+    never looked in `.shadowci/ghost/` for a bare digest — it only
+    resolved paths against the current working directory."""
+    (git_repo / "app.py").write_text(APP_PY)
+    _write_ghost_patch(
+        git_repo, "readyddd01", READY_ADD_FIX, "fix the off-by-one in add", ["app.py"]
+    )
+
+    monkeypatch.chdir(git_repo)
+    main(["ghosts"])
+    ghosts_out = capsys.readouterr().out
+    digest_line = _line_mentioning(ghosts_out, "readyddd01")
+    printed_digest = digest_line.split()[0]
+    assert printed_digest == "readyddd01"
+
+    exit_code = main(["apply-ghost", printed_digest])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0, captured.err
+    assert "applied" in captured.out
+
+    app_contents = (git_repo / "app.py").read_text()
+    assert "return a + b\n" in app_contents
+    assert "return a + b + 1" not in app_contents
+
+    signals_path = git_repo / SIGNALS_PATH
+    assert signals_path.exists()
+    assert "fp-readyddd01" in signals_path.read_text()
+
+
+def test_reject_ghost_accepts_the_bare_digest_shadowci_ghosts_prints(
+    git_repo: Path, capsys, monkeypatch
+):
+    """Same resolver bug as apply-ghost (issue #78): reject-ghost is
+    backed by the same `_resolve_ghost_target` helper."""
+    (git_repo / "app.py").write_text(APP_PY)
+    patch_path = _write_ghost_patch(
+        git_repo, "readyddd02", READY_ADD_FIX, "fix the off-by-one in add", ["app.py"]
+    )
+
+    monkeypatch.chdir(git_repo)
+    exit_code = main(["reject-ghost", "readyddd02"])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0, captured.err
+    assert not patch_path.exists()
+
+    signals_path = git_repo / SIGNALS_PATH
+    assert signals_path.exists()
+    assert "fp-readyddd02" in signals_path.read_text()
+
+
+def test_ignore_ghost_accepts_the_bare_digest_shadowci_ghosts_prints(
+    git_repo: Path, capsys, monkeypatch
+):
+    """Same resolver bug as apply-ghost (issue #78): ignore-ghost is
+    backed by the same `_resolve_ghost_target` helper."""
+    (git_repo / "app.py").write_text(APP_PY)
+    patch_path = _write_ghost_patch(
+        git_repo, "readyddd03", READY_ADD_FIX, "fix the off-by-one in add", ["app.py"]
+    )
+
+    monkeypatch.chdir(git_repo)
+    exit_code = main(["ignore-ghost", "readyddd03"])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0, captured.err
+    # ignore leaves the patch on disk, unapplied
+    assert patch_path.exists()
+
+    signals_path = git_repo / SIGNALS_PATH
+    assert signals_path.exists()
+    assert "fp-readyddd03" in signals_path.read_text()
+
+
+def test_apply_ghost_still_accepts_a_full_relative_path(git_repo: Path, capsys, monkeypatch):
+    """The suggested fix must keep accepting a full/relative path as-is
+    so existing callers and tests are unaffected."""
+    (git_repo / "app.py").write_text(APP_PY)
+    _write_ghost_patch(
+        git_repo, "readyddd04", READY_ADD_FIX, "fix the off-by-one in add", ["app.py"]
+    )
+
+    monkeypatch.chdir(git_repo)
+    exit_code = main(["apply-ghost", str(GHOST_DIRNAME / "readyddd04.patch")])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0, captured.err
+    assert "applied" in captured.out
