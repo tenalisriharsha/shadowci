@@ -98,6 +98,35 @@ def test_unrelated_valid_file_promotes_despite_other_file_staying_broken(tmp_pat
     assert detector.pending_count == 1  # broken.py stays buffered, waiting on its own fix
 
 
+def test_non_utf8_python_file_blocks_promotion_without_crashing(tmp_path: Path):
+    target = tmp_path / "bad.py"
+    target.write_bytes(b"\xff\xfe\n")  # not valid UTF-8, not valid Python either
+
+    detector = ChangeSetDetector(_config())
+    detector.add_events([FileChangeEvent(target, ChangeKind.MODIFIED, timestamp=100.0)])
+
+    assert detector.poll(now=100.5) is None
+    assert detector.pending_count == 1  # held back, not dropped or crashed
+
+
+def test_unrelated_file_keeps_promoting_despite_non_utf8_file(tmp_path: Path):
+    bad = tmp_path / "bad.py"
+    bad.write_bytes(b"\xff\xfe\n")
+    good = tmp_path / "good.py"
+    good.write_text("def g(): return 1\n")
+
+    detector = ChangeSetDetector(_config())
+    detector.add_events([FileChangeEvent(bad, ChangeKind.MODIFIED, timestamp=100.0)])
+    assert detector.poll(now=100.5) is None  # bad.py never becomes valid
+
+    detector.add_events([FileChangeEvent(good, ChangeKind.MODIFIED, timestamp=200.0)])
+    changeset = detector.poll(now=200.5)
+
+    assert changeset is not None, "good.py should promote even though bad.py can't be decoded"
+    assert changeset.paths == (good,)
+    assert detector.pending_count == 1  # bad.py stays buffered
+
+
 def test_new_events_reset_the_idle_window():
     detector = ChangeSetDetector(_config())
     detector.add_events([FileChangeEvent(Path("a.py"), ChangeKind.MODIFIED, timestamp=100.0)])
