@@ -104,3 +104,27 @@ def test_evaluate_repeat_reports_policy_convergence(capsys):
     assert "replaying 'off-by-one-operator' 4 time(s)" in out
     assert "iteration 1: verified, policy stays silent" in out
     assert "the policy started surfacing this kind of fix from iteration 3 onward" in out
+
+
+def test_evaluate_scenario_with_repeat_on_a_multi_edit_scenario_fails_cleanly(tmp_path: Path, capsys):
+    # Issue #81: --scenario places no restriction on which saved scenario is
+    # passed, but --repeat only supports single-edit scenarios. Combining
+    # --scenario with a saved multi-edit scenario (e.g.
+    # committed-feature-then-bug, which has 2 edits) must not let the
+    # harness's bare ValueError escape as a raw traceback; it should be
+    # reported the same clean way other CLI-level validation failures are.
+    save_dir = tmp_path / "scenarios"
+    main(["evaluate", "--save-dir", str(save_dir)])
+    capsys.readouterr()
+
+    scenario_path = save_dir / "committed-feature-then-bug.json"
+    data = json.loads(scenario_path.read_text())
+    assert len(data["session"]["edits"]) == 2
+
+    exit_code = main(["evaluate", "--scenario", str(scenario_path), "--repeat", "2"])
+    captured = capsys.readouterr()
+
+    assert exit_code != 0
+    assert captured.err.startswith("error:")
+    assert "Traceback" not in captured.err
+    assert "Traceback" not in captured.out
