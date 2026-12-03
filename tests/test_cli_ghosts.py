@@ -288,6 +288,88 @@ def test_ignore_ghost_accepts_the_bare_digest_shadowci_ghosts_prints(
     assert "fp-readyddd03" in signals_path.read_text()
 
 
+def test_apply_ghost_latest_honors_an_explicit_path_argument(
+    git_repo: Path, capsys, monkeypatch, tmp_path
+):
+    """Issue #79: `apply-ghost --latest <path>` must act on the ghost
+    patch directory under <path>, even when invoked from an unrelated
+    current directory. Previously argparse filled the first declared
+    positional (`patch_file`) with the path argument, `--latest` ignored
+    `patch_file` entirely, and the command silently operated on `.`
+    (the unrelated cwd) instead."""
+    (git_repo / "app.py").write_text(APP_PY)
+    _write_ghost_patch(
+        git_repo, "readyeee01", READY_ADD_FIX, "fix the off-by-one in add", ["app.py"]
+    )
+
+    unrelated_dir = tmp_path / "elsewhere"
+    unrelated_dir.mkdir()
+    monkeypatch.chdir(unrelated_dir)
+
+    exit_code = main(["apply-ghost", "--latest", str(git_repo)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0, captured.err
+    assert "applied" in captured.out
+
+    app_contents = (git_repo / "app.py").read_text()
+    assert "return a + b\n" in app_contents
+    assert "return a + b + 1" not in app_contents
+
+
+def test_reject_ghost_latest_honors_an_explicit_path_argument(
+    git_repo: Path, capsys, monkeypatch, tmp_path
+):
+    """Same resolver bug as apply-ghost (issue #79): reject-ghost is
+    backed by the same `_resolve_ghost_target` helper, so `--latest
+    <path>` from an unrelated cwd must target <path>, not `.`."""
+    (git_repo / "app.py").write_text(APP_PY)
+    patch_path = _write_ghost_patch(
+        git_repo, "readyeee02", READY_ADD_FIX, "fix the off-by-one in add", ["app.py"]
+    )
+
+    unrelated_dir = tmp_path / "elsewhere"
+    unrelated_dir.mkdir()
+    monkeypatch.chdir(unrelated_dir)
+
+    exit_code = main(["reject-ghost", "--latest", str(git_repo)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0, captured.err
+    assert not patch_path.exists()
+
+    signals_path = git_repo / SIGNALS_PATH
+    assert signals_path.exists()
+    assert "fp-readyeee02" in signals_path.read_text()
+
+
+def test_ignore_ghost_latest_honors_an_explicit_path_argument(
+    git_repo: Path, capsys, monkeypatch, tmp_path
+):
+    """Same resolver bug as apply-ghost (issue #79): ignore-ghost is
+    backed by the same `_resolve_ghost_target` helper, so `--latest
+    <path>` from an unrelated cwd must target <path>, not `.`."""
+    (git_repo / "app.py").write_text(APP_PY)
+    patch_path = _write_ghost_patch(
+        git_repo, "readyeee03", READY_ADD_FIX, "fix the off-by-one in add", ["app.py"]
+    )
+
+    unrelated_dir = tmp_path / "elsewhere"
+    unrelated_dir.mkdir()
+    monkeypatch.chdir(unrelated_dir)
+
+    exit_code = main(["ignore-ghost", "--latest", str(git_repo)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0, captured.err
+    # ignore leaves the patch on disk, unapplied
+    assert patch_path.exists()
+
+    signals_path = git_repo / SIGNALS_PATH
+    assert signals_path.exists()
+    assert "fp-readyeee03" in signals_path.read_text()
+
+
 def test_apply_ghost_still_accepts_a_full_relative_path(git_repo: Path, capsys, monkeypatch):
     """The suggested fix must keep accepting a full/relative path as-is
     so existing callers and tests are unaffected."""
