@@ -102,6 +102,8 @@ class ChangeSetDetector:
             source = path.read_text()
         except OSError:
             return True  # file vanished mid-check; let the delete event handle it
+        except UnicodeDecodeError:
+            return False  # not valid UTF-8 yet, so not valid Python either
         try:
             ast.parse(source)
         except SyntaxError:
