@@ -315,6 +315,17 @@ def _cmd_radar(args: argparse.Namespace) -> int:
     return tui.run(config, skip_checks=args.skip_checks, max_cycles=args.max_cycles)
 
 
+def _normalize_ghost_path_arg(args: argparse.Namespace) -> None:
+    """With `--latest` and a single positional, argparse fills `patch_file`
+    (the first declared positional) rather than `path`. `--latest` ignores
+    `patch_file` entirely, so that lone positional is really the project
+    path the caller meant to pass; reinterpret it as `path` here instead.
+    """
+    if args.latest and args.patch_file is not None and args.path == ".":
+        args.path = args.patch_file
+        args.patch_file = None
+
+
 def _resolve_ghost_target(args: argparse.Namespace, root: Path) -> Path | None:
     """The patch file an apply/reject/ignore-ghost invocation should act on.
 
@@ -342,6 +353,7 @@ def _resolve_ghost_target(args: argparse.Namespace, root: Path) -> Path | None:
 
 
 def _cmd_apply_ghost(args: argparse.Namespace) -> int:
+    _normalize_ghost_path_arg(args)
     root = Path(args.path).resolve()
     patch_file = _resolve_ghost_target(args, root)
     if patch_file is None:
@@ -357,6 +369,7 @@ def _cmd_apply_ghost(args: argparse.Namespace) -> int:
 
 
 def _cmd_reject_ghost(args: argparse.Namespace) -> int:
+    _normalize_ghost_path_arg(args)
     root = Path(args.path).resolve()
     patch_file = _resolve_ghost_target(args, root)
     if patch_file is None:
@@ -372,6 +385,7 @@ def _cmd_reject_ghost(args: argparse.Namespace) -> int:
 
 
 def _cmd_ignore_ghost(args: argparse.Namespace) -> int:
+    _normalize_ghost_path_arg(args)
     root = Path(args.path).resolve()
     patch_file = _resolve_ghost_target(args, root)
     if patch_file is None:
