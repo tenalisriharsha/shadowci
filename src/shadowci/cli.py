@@ -501,7 +501,11 @@ def _cmd_evaluate(args: argparse.Namespace) -> int:
             print("error: no bug scenario available to repeat", file=sys.stderr)
             return 1
         scenario = bug_scenarios[0]
-        convergence = harness.run_convergence(scenario, repeats=args.repeat)
+        try:
+            convergence = harness.run_convergence(scenario, repeats=args.repeat)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
 
         print(f"replaying '{scenario.session.name}' {args.repeat} time(s), accepting every verified fix:")
         for index, iteration in enumerate(convergence.iterations, start=1):
