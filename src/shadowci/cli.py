@@ -22,6 +22,7 @@ interruptions, with no human in the loop.
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -63,8 +64,9 @@ def _ensure_gitignore_entry(root: Path, shadow_dir: Path) -> None:
 def _cmd_init(args: argparse.Namespace) -> int:
     root = Path(args.path).resolve()
     config_path = root / DEFAULT_CONFIG_FILENAME
+    config_written_here = not config_path.exists()
 
-    if not config_path.exists():
+    if config_written_here:
         config_path.write_text(
             "[shadowci]\n"
             'shadow_dir = ".shadowci/shadow"\n'
@@ -78,10 +80,20 @@ def _cmd_init(args: argparse.Namespace) -> int:
 
     config = load_config(root)
     _ensure_gitignore_entry(root, config.shadow_dir)
+
+    shadow_top_level = root / config.shadow_dir.parts[0]
+    shadow_top_level_existed = shadow_top_level.exists()
+
     try:
         worktree = ShadowWorktree(config)
         shadow_path = worktree.ensure_created()
     except ShadowWorktreeError as exc:
+        # Issue #8: don't leave the config/shadow directory this invocation
+        # created behind just because the worktree itself failed to create.
+        if config_written_here:
+            config_path.unlink(missing_ok=True)
+        if not shadow_top_level_existed and shadow_top_level.exists():
+            shutil.rmtree(shadow_top_level, ignore_errors=True)
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
