@@ -31,6 +31,18 @@ def test_init_is_idempotent(git_repo: Path, capsys):
     assert "already exists" in out
 
 
+def test_init_against_non_git_directory_fails_cleanly(tmp_path: Path, capsys):
+    not_a_repo = tmp_path / "not_a_repo"
+    not_a_repo.mkdir()
+
+    exit_code = main(["init", str(not_a_repo)])
+    capsys.readouterr()
+
+    assert exit_code == 1
+    assert not (not_a_repo / "shadowci.toml").exists()
+    assert not (not_a_repo / ".shadowci").exists()
+
+
 def test_status_reports_configuration(git_repo: Path, capsys):
     main(["init", str(git_repo)])
     capsys.readouterr()
