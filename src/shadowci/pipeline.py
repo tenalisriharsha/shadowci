@@ -45,7 +45,7 @@ from shadowci.revert_check import (
 )
 from shadowci.shadow_worktree import ShadowWorktree
 from shadowci.signals import SignalStore
-from shadowci.test_guard import test_files_touched_by_diff
+from shadowci.diff_guard import touched_test_files
 
 GHOST_PATCH_DIRNAME = ".shadowci/ghost"
 SIGNALS_FILENAME = ".shadowci/signals.json"
@@ -495,9 +495,9 @@ def run_checks_and_maybe_escalate(
     # never a diff, so it never matches here. Refused before the
     # `GhostPatchBuilder.build()` call below ever verifies anything, and
     # with no further model call.
-    touched_test_files = test_files_touched_by_diff(escalation.proposed_fix)
-    if touched_test_files:
-        named = _format_named_list(sorted(touched_test_files))
+    touched = touched_test_files(escalation.proposed_fix)
+    if touched:
+        named = _format_named_list(sorted(touched))
         return PipelineOutcome(
             check_results=results,
             failing_checks=failing,
