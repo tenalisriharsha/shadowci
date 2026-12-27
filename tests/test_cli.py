@@ -4,6 +4,8 @@ import threading
 import time
 from pathlib import Path
 
+import pytest
+
 from shadowci.cli import main
 
 
@@ -32,9 +34,15 @@ def test_init_is_idempotent(git_repo: Path, capsys):
     assert "already exists" in out
 
 
-def test_init_against_non_git_directory_fails_cleanly(tmp_path: Path, capsys):
+@pytest.mark.parametrize("gitignore_contents", [None, b"*.log\r\n"])
+def test_init_against_non_git_directory_fails_cleanly(
+    tmp_path: Path, capsys, gitignore_contents: bytes | None
+):
     not_a_repo = tmp_path / "not_a_repo"
     not_a_repo.mkdir()
+    gitignore = not_a_repo / ".gitignore"
+    if gitignore_contents is not None:
+        gitignore.write_bytes(gitignore_contents)
 
     exit_code = main(["init", str(not_a_repo)])
     capsys.readouterr()
@@ -42,6 +50,10 @@ def test_init_against_non_git_directory_fails_cleanly(tmp_path: Path, capsys):
     assert exit_code == 1
     assert not (not_a_repo / "shadowci.toml").exists()
     assert not (not_a_repo / ".shadowci").exists()
+    if gitignore_contents is None:
+        assert not gitignore.exists()
+    else:
+        assert gitignore.read_bytes() == gitignore_contents
 
 
 def test_radar_without_a_terminal_fails_cleanly(git_repo: Path, monkeypatch, capsys):

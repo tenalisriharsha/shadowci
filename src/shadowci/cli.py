@@ -79,7 +79,6 @@ def _cmd_init(args: argparse.Namespace) -> int:
         print(f"{config_path} already exists, leaving it alone")
 
     config = load_config(root)
-    _ensure_gitignore_entry(root, config.shadow_dir)
 
     shadow_top_level = root / config.shadow_dir.parts[0]
     shadow_top_level_existed = shadow_top_level.exists()
@@ -97,6 +96,7 @@ def _cmd_init(args: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
+    _ensure_gitignore_entry(root, config.shadow_dir)
     print(f"shadow worktree ready at {shadow_path}")
     return 0
 
