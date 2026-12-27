@@ -24,6 +24,7 @@ from shadowci.head_check import head_sha
 from shadowci.providers import (
     ClaudeCLIProvider,
     ClaudeCLIProviderError,
+    LocalModelProvider,
     create_provider,
 )
 from shadowci.shadow_worktree import ShadowWorktree, ShadowWorktreeError
@@ -162,6 +163,14 @@ def _check_provider(config: ShadowCIConfig) -> DoctorCheck:
         except ClaudeCLIProviderError as exc:
             return DoctorCheck("provider", FAIL, str(exc))
         return DoctorCheck("provider", OK, "claude-cli answered a trivial prompt")
+
+    if isinstance(provider, LocalModelProvider):
+        return DoctorCheck(
+            "provider",
+            OK,
+            f"local model '{config.local_model}' at {config.local_base_url} "
+            "needs no connectivity check",
+        )
 
     return DoctorCheck(
         "provider", OK, f"provider '{config.provider}' needs no connectivity check"

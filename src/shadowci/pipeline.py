@@ -34,6 +34,7 @@ from shadowci.ghost import (
 from shadowci.interruption import InterruptionDecision, InterruptionPolicy, fingerprint_for_patch
 from shadowci.pause import PAUSE_MESSAGE, current_pause, file_has_wip_marker
 from shadowci.providers.base import LLMProvider
+from shadowci.providers.local import LocalModelProvider
 from shadowci.revert_check import (
     build_update_test_patch,
     changed_function_names,
@@ -454,6 +455,11 @@ def run_checks_and_maybe_escalate(
         return PipelineOutcome(
             check_results=results, failing_checks=failing, unknown_provider_error=str(exc)
         )
+    # Issue #87: `create_provider` builds `LocalModelProvider` with its own
+    # Python constructor defaults, so `shadowci.toml`'s local_model/
+    # local_base_url are applied to the instance here instead.
+    if isinstance(provider, LocalModelProvider):
+        provider.configure_server(config.local_model, config.local_base_url)
     provider.configure_prompt_context(worktree.path, config.project_root, classification)
 
     try:

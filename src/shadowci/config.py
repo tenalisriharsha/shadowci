@@ -24,6 +24,11 @@ DEFAULT_SHADOW_DIR = ".shadowci/shadow"
 # subprocess is killed past this many seconds.
 DEFAULT_CHECK_TIMEOUT_SECONDS = 60.0
 DEFAULT_WATCH_EXTENSIONS = (".py",)
+# Issue #87: the README documents these as the local-provider defaults, so
+# they must be reachable through config, not just LocalModelProvider's own
+# Python constructor defaults.
+DEFAULT_LOCAL_MODEL = "qwen2.5-coder"
+DEFAULT_LOCAL_BASE_URL = "http://localhost:11434"
 DEFAULT_IGNORE_DIRS = (
     ".git",
     ".shadowci",
@@ -48,6 +53,8 @@ class ShadowCIConfig:
     idle_seconds: float = 2.0
     poll_interval_seconds: float = 0.25
     provider: str = "scripted"
+    local_model: str = DEFAULT_LOCAL_MODEL
+    local_base_url: str = DEFAULT_LOCAL_BASE_URL
     interruption_threshold: float = DEFAULT_THRESHOLD
     interruption_min_signals: int = DEFAULT_MIN_SIGNALS
     check_timeout_seconds: float = DEFAULT_CHECK_TIMEOUT_SECONDS
@@ -96,6 +103,10 @@ def load_config(project_root: Path | None = None) -> ShadowCIConfig:
         kwargs["poll_interval_seconds"] = float(section["poll_interval_seconds"])
     if "provider" in section:
         kwargs["provider"] = str(section["provider"])
+    if "local_model" in section:
+        kwargs["local_model"] = str(section["local_model"])
+    if "local_base_url" in section:
+        kwargs["local_base_url"] = str(section["local_base_url"])
     if "interruption_threshold" in section:
         kwargs["interruption_threshold"] = float(section["interruption_threshold"])
     if "interruption_min_signals" in section:
