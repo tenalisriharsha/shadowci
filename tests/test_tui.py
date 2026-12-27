@@ -132,3 +132,28 @@ def test_handle_key_ignores_action_keys_when_no_patches_pending(git_repo: Path):
 
     assert selected == 0
     assert engine.state.log_lines == ()
+
+
+def test_run_reports_a_clean_error_when_no_terminal_is_available(
+    git_repo: Path, monkeypatch, capsys
+):
+    """Issue #88: curses.initscr() raises curses.error when stdout has no
+    real terminal backing it (no tty, or TERM unset/unrecognized); `run`
+    must turn that into a clean message and a non-zero return instead of
+    letting the raw `_curses.error: setupterm: could not find terminal`
+    propagate out of `curses.wrapper`."""
+    config = _config(git_repo)
+
+    def _raise_no_terminal(*_args, **_kwargs):
+        raise curses.error("setupterm: could not find terminal")
+
+    monkeypatch.setattr(tui.curses, "wrapper", _raise_no_terminal)
+
+    exit_code = tui.run(config, skip_checks=True, max_cycles=1)
+
+    captured = capsys.readouterr()
+    combined = captured.out + captured.err
+    assert exit_code != 0
+    assert "Traceback" not in combined
+    assert "setupterm" not in combined
+    assert "terminal" in combined.lower()

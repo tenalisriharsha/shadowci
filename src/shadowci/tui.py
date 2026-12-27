@@ -11,6 +11,7 @@ keypresses into calls to `pipeline.accept_patch` / `reject_patch` /
 from __future__ import annotations
 
 import curses
+import sys
 
 from shadowci import pipeline, radar
 from shadowci.config import ShadowCIConfig
@@ -30,7 +31,15 @@ def run(
 ) -> int:
     engine = radar.RadarEngine(config)
     engine.ensure_worktree()
-    return curses.wrapper(_main_loop, engine, skip_checks, max_cycles)
+    try:
+        return curses.wrapper(_main_loop, engine, skip_checks, max_cycles)
+    except curses.error:
+        print(
+            "shadowci radar requires an interactive terminal "
+            "(TERM unset or no tty) -- try shadowci watch instead",
+            file=sys.stderr,
+        )
+        return 1
 
 
 def _main_loop(

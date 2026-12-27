@@ -1,3 +1,4 @@
+import curses
 import subprocess
 import threading
 import time
@@ -41,6 +42,30 @@ def test_init_against_non_git_directory_fails_cleanly(tmp_path: Path, capsys):
     assert exit_code == 1
     assert not (not_a_repo / "shadowci.toml").exists()
     assert not (not_a_repo / ".shadowci").exists()
+
+
+def test_radar_without_a_terminal_fails_cleanly(git_repo: Path, monkeypatch, capsys):
+    """Issue #88: `shadowci radar` run from a script/CI job with no tty
+    (or TERM unset) must not let curses' `_curses.error: setupterm: could
+    not find terminal` propagate out of `main` as a raw traceback."""
+    main(["init", str(git_repo)])
+    capsys.readouterr()
+
+    from shadowci import tui
+
+    def _raise_no_terminal(*_args, **_kwargs):
+        raise curses.error("setupterm: could not find terminal")
+
+    monkeypatch.setattr(tui.curses, "wrapper", _raise_no_terminal)
+
+    exit_code = main(["radar", str(git_repo), "--max-cycles", "1"])
+    captured = capsys.readouterr()
+
+    assert exit_code != 0
+    assert "Traceback" not in captured.err
+    assert "Traceback" not in captured.out
+    assert "setupterm" not in captured.err
+    assert "setupterm" not in captured.out
 
 
 def test_status_reports_configuration(git_repo: Path, capsys):
