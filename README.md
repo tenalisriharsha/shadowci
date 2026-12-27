@@ -41,7 +41,11 @@ at all, or before the very first green run, it's still exactly `HEAD`.
 
 LLM access is pluggable — a scripted deterministic policy for tests and CI,
 headless `claude -p`, or a local model server (Ollama-compatible) — so the
-whole system runs and is fully testable with no paid API key. When a check
+whole system runs and is fully testable with no paid API key. With
+`provider = "local"`, `local_model` and `local_base_url` in `shadowci.toml`
+pick which model to ask for and which server to talk to (default
+`qwen2.5-coder` at `http://localhost:11434`, Ollama's default); `shadowci
+doctor` reports the model/URL that will actually be used. When a check
 fails, ShadowCI writes a regression test, applies a proposed fix, and
 re-runs the full suite — all inside the shadow worktree. Only once that's
 verified does it save a "ghost patch": a diff you can apply to your real

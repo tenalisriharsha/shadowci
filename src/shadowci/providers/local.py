@@ -43,6 +43,16 @@ class LocalModelProvider(LLMProvider):
         self._project_root: Path | None = None
         self._classification: FailureClassification | None = None
 
+    def configure_server(self, model: str, base_url: str) -> None:
+        """Point at a different model/server than the constructor defaults.
+
+        Issue #87: `create_provider` builds `LocalModelProvider` with no
+        arguments, so callers that need `shadowci.toml`'s `local_model` /
+        `local_base_url` apply them to the instance after construction.
+        """
+        self._model = model
+        self._base_url = base_url.rstrip("/")
+
     def configure_prompt_context(
         self,
         worktree_root: Path,

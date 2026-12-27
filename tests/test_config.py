@@ -41,6 +41,38 @@ def test_load_config_reads_toml_overrides(tmp_path: Path):
     assert config.check_timeout_seconds == 15
 
 
+def test_local_provider_model_and_base_url_default_to_the_documented_values(
+    tmp_path: Path,
+):
+    """Issue #87: the README documents `provider = "local"` as a way to talk
+    to a local model server, with "qwen2.5-coder" at
+    "http://localhost:11434" as the out-of-the-box behavior. Those values
+    must be reachable through `ShadowCIConfig`, not just as Python
+    constructor defaults buried in `LocalModelProvider.__init__`, so that
+    overriding them (below) and leaving them alone are both config-driven.
+    """
+    config = load_config(tmp_path)
+    assert config.local_model == "qwen2.5-coder"
+    assert config.local_base_url == "http://localhost:11434"
+
+
+def test_load_config_reads_local_provider_overrides(tmp_path: Path):
+    """Issue #87: a user running a different Ollama tag or a server on a
+    different host/port must be able to say so in `shadowci.toml` -- there
+    is no CLI flag for this and editing ShadowCI's own source is not a
+    supported way to configure it."""
+    (tmp_path / "shadowci.toml").write_text(
+        "[shadowci]\n"
+        'provider = "local"\n'
+        'local_model = "codellama"\n'
+        'local_base_url = "http://localhost:9999"\n'
+    )
+    config = load_config(tmp_path)
+    assert config.provider == "local"
+    assert config.local_model == "codellama"
+    assert config.local_base_url == "http://localhost:9999"
+
+
 def test_should_watch_respects_extension_and_ignore_dirs():
     config = ShadowCIConfig(watch_extensions=(".py",), ignore_dirs=("node_modules",))
     assert config.should_watch(Path("src/app.py")) is True
